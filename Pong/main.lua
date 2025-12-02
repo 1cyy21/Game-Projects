@@ -14,6 +14,10 @@ function love.load()
         fullscreen = false,
         resizable = false
     })
+
+    smallFont = love.graphics.newFont('font.ttf', 8)
+    love.graphics.setFont(smallFont)
+
 end
 
 function love.keypressed(key)
@@ -24,8 +28,20 @@ end
 
 function love.draw()
     push:apply('start')
+    --clear screen with color similar to original Pong
+    love.graphics.clear(40/255, 45/255, 52/255, 1)
 
-    love.graphics.printf("Hello Pong!", 0, VIRTUAL_WIDTH / 2 - 6, VIRTUAL_WIDTH, 'center')
+    --Draws Welcome Text
+    love.graphics.printf("Hello Pong!", 0, 20, VIRTUAL_WIDTH, 'center')
+
+    --render left paddle (top left)
+    love.graphics.rectangle('fill', 10, 30, 5, 20)
+
+    --render right paddle (bottom right)
+    love.graphics.rectangle('fill', VIRTUAL_WIDTH - 15, VIRTUAL_HEIGHT - 50, 5, 20)
+
+    --render ball
+    love.graphics.rectangle('fill', VIRTUAL_WIDTH / 2 - 2, VIRTUAL_HEIGHT / 2 - 2, 4, 4)
 
     push:apply('end')
 end
