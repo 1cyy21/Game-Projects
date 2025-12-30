@@ -33,6 +33,13 @@ function love.load()
         resizable = false
     })
 
+    -- sounds 
+    sounds = {
+        ['paddle_hit'] = love.audio.newSource('sounds/Hit2.wav', 'static'),
+        ['wall_hit'] = love.audio.newSource('sounds/Hit.wav', 'static'),
+        ['scored'] = love.audio.newSource('sounds/Hit3.wav', 'static')
+    }
+
     -- initializes player paddles and ball
     player1 = Paddle(10, 30, 5, 20)
     player2 = Paddle(VIRTUAL_WIDTH - 15, VIRTUAL_HEIGHT - 50, 5, 20)
@@ -44,25 +51,16 @@ function love.load()
     
     gameState = 'start'
 
-    love.keyboard.keysPressed = {}
-
 end
 
 function love.update(dt)
-    if gameState == 'start' then
-        if love.keyboard.wasPressed('enter') or love.keyboard.wasPressed('return') then
-            gameState = 'serve'
-        end
-    elseif gameState == 'serve' then
-        if love.keyboard.wasPressed('enter') or love.keyboard.wasPressed('return') then
-            gameState = 'play'
+    if gameState == 'serve' then
             ball.dy = math.random(-50, 50)
             if servingPlayer == 1 then
                 ball.dx = math.random(140, 200)
             else
                 ball.dx = -math.random(140, 200)
             end 
-        end
     --update ball position
     elseif gameState == 'play' then
         if ball:collides(player1) then
@@ -74,6 +72,7 @@ function love.update(dt)
             else
                 ball.dy = math.random(10, 150)
             end
+            sounds['paddle_hit']:play()
         end
 
         if ball:collides(player2) then
@@ -85,34 +84,58 @@ function love.update(dt)
             else
                 ball.dy = math.random(10, 150)
             end
+            sounds['paddle_hit']:play()
         end
 
         --detecting upper and lower screen boundary collision
         if ball.y <= 0 then
             ball.y = 0
             ball.dy = -ball.dy
+            sounds['wall_hit']:play()
         end
 
         -- accounting for ball's dimensions
         if ball.y >= VIRTUAL_HEIGHT - ball.height then
             ball.y = VIRTUAL_HEIGHT - ball.height
             ball.dy = -ball.dy
+            sounds['wall_hit']:play()
         end
 
         --if scored on left, player 1 serve
         if ball.x < 0 then
             player2Score = player2Score + 1
             servingPlayer = 1
-            ball:reset()
-            gameState = 'serve'
+
+            player1.dy = 0
+            player2.dy = 0
+
+            if player2Score == 11 then
+                winningPlayer = 2
+                gameState = 'done'
+            else
+                ball:reset()
+                gameState = 'serve'
+            end
+
+            sounds['scored']:play()
         end
 
         --if scored on right, player 2 serve
         if ball.x > VIRTUAL_WIDTH then
             player1Score = player1Score + 1
             servingPlayer = 2
-            ball:reset()
-            gameState = 'serve'
+
+            player1.dy = 0 
+            player2.dy = 0 
+
+            if player1Score == 11 then
+                winningPlayer = 1
+                gameState = 'done'
+            else
+                ball:reset()
+                gameState = 'serve'
+            end
+            sounds['scored']:play()
         end
         
         --player 1 movement
@@ -134,23 +157,13 @@ function love.update(dt)
         end
     
         ball:update(dt)
+
+        player1:update(dt)
+        player2:update(dt)
+
     end
 
-    -- SCORE UPDATE
-    if ball.x < 0 then
-        player2Score = player2Score + 1
-        ball:reset()
-        gameState = 'start'
-    end
-
-    if ball.x > VIRTUAL_WIDTH then
-        player1Score = player1Score + 1
-        ball:reset()
-        gameState = 'start'
-    end
-
-    player1:update(dt)
-    player2:update(dt)
+    love.keyboard.keysPressed = {}
 end
 
 function love.keypressed(key)
@@ -158,14 +171,27 @@ function love.keypressed(key)
         love.event.quit()
     elseif key == 'enter' or key == 'return' then
         if gameState == 'start' then
+            gameState = 'serve'
+        elseif gameState == 'serve' then
             gameState = 'play'
-        else
-            gameState = 'start'
-            --reset ball position 
+        elseif gameState == 'done' then
+            -- reset variables
+            player1Score = 0 
+            player2Score = 0
             ball:reset()
+            Paddle:reset()
+            gameState = 'serve'
+
+            -- deciding serving player
+            if winningPlayer == 1 then
+                servingPlayer = 2
+            else
+                servingPlayer = 1
+            end
         end
     end
 end
+
 
 function love.draw()
     push:apply('start')
@@ -180,13 +206,20 @@ function love.draw()
     if gameState == 'start' then
         love.graphics.setFont(smallFont)
         love.graphics.printf("Press Enter to Play!", 0, VIRTUAL_HEIGHT / 2 - 10, VIRTUAL_WIDTH, 'center')
-    else
+    elseif gameState == 'serve' then
         love.graphics.setFont(smallFont)
-        love.graphics.printf("Game in Play!", 0, VIRTUAL_HEIGHT / 2 - 10, VIRTUAL_WIDTH, 'center')
+        love.graphics.printf("Player " .. tostring(servingPlayer) .. "'s serve", 0, 10, VIRTUAL_WIDTH, 'center')
+        love.graphics.printf("Press Enter to Serve!", 0, 20, VIRTUAL_WIDTH, 'center')
+    elseif gameState == 'play' then
+        love.graphics.setFont(scoreFont)
+        love.graphics.print(tostring(player1Score), VIRTUAL_WIDTH / 2 - 50, VIRTUAL_HEIGHT / 3)
+        love.graphics.print(tostring(player2Score), VIRTUAL_WIDTH / 2 + 30, VIRTUAL_HEIGHT / 3)
+    elseif gameState == 'done' then
+        love.graphics.setFont(scoreFont)
+        love.graphics.printf('Player ' .. tostring(winningPlayer) .. ' wins!', 0, VIRTUAL_HEIGHT / 2 - scoreFont:getHeight() / 2, VIRTUAL_WIDTH, 'center')
+        love.graphics.setFont(smallFont)
+        love.graphics.printf("Press Enter to Restart!", 0, 20, VIRTUAL_WIDTH, 'center')
     end
-    love.graphics.setFont(scoreFont)
-    love.graphics.print(tostring(player1Score), VIRTUAL_WIDTH / 2 - 50, VIRTUAL_HEIGHT / 3)
-    love.graphics.print(tostring(player2Score), VIRTUAL_WIDTH / 2 + 30, VIRTUAL_HEIGHT / 3)
 
     --render left paddle (top left)
     player1:render()
